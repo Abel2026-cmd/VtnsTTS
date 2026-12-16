@@ -4,6 +4,43 @@ Android Text-to-Speech (`TextToSpeechService`) engine for **VoiceText (NeoSpeech
 
 > **Note:** This repository contains source code only. No proprietary VoiceText voice data, dictionaries, or prebuilt binaries are included—you import your own legitimately obtained voice folders or `.zip` archives inside the app.
 
+## Origin, Fork Changes & What VTNS TTS Adds
+
+This project builds on [`wagwan-piffting-blud/vtns-rs`](https://github.com/wagwan-piffting-blud/vtns-rs) via our fork [`animeshahilya/vtns-rs` (`android-perf-julie09`)](https://github.com/animeshahilya/vtns-rs/tree/android-perf-julie09) ([upstream PR #8](https://github.com/wagwan-piffting-blud/vtns-rs/pull/8)).
+
+### 1. Upstream Base (`wagwan-piffting-blud/vtns-rs`)
+
+Upstream provides the core pure-Rust VoiceText/NeoSpeech synthesis engine (`vtpaul`), producing bit-identical `16 kHz` output to the original Windows DLLs alongside a desktop CLI (`vtpaul`), a Tauri desktop GUI (`gui/`), and desktop system-voice adapters (Windows SAPI 5, Linux `speech-dispatcher`, and macOS Spoken Content). Upstream does not target Android or include an Android `TextToSpeechService`, voice archive importer, or JNI layer.
+
+### 2. Changes Added in the `vtns-rs` Fork (`android-perf-julie09`, PR #8)
+
+Compared to `wagwan-piffting-blud/vtns-rs`, our fork adds Android runtime support, broader March 2009 voice database compatibility, and performance/memory optimizations while preserving bit-identical audio output:
+
+- **March 2009 (`Era::Paul09`) compatibility (`80b4ed4`)**: Allows missing `tppdict_eng` (`hash*_eng_tpp`) tables on `ver.2009` / `tree2` databases (such as March 2009 `Julie` M16 builds that ship `engttsdict_emb` and `chc_sort.txt2`), falling back to an empty `HashDict`.
+- **Android runtime & binary footprint (`d6eb67f`)**: Reads `/proc/self/status` `VmHWM` on `target_os = "android"` in `peak_rss_kb()` and enables `strip = "symbols"` in release builds.
+- **2004 cold-load, Shorten decode & PSOLA optimizations (`fe36e16`)**:
+  - Skips unused 2009 class/lexicon tables for 2004 voices and packs sort keys into `u64` buckets / `u128` keys.
+  - Stores `Cls04` units in flat CSR arrays with reusable `Selector04` / `Word04` / `Scratch04` buffers, hoisted target invariants, and faster binary-search / contiguity lookups.
+  - Upgrades `Shorten` `BitReader` to a 64-bit bit buffer, specializes prediction modes, reuses caller decode/OLA/PSOLA buffers, and trims intermediate `Vec` allocations across text normalization, `Rec60`/`Ptab`, and `tree2`.
+- **2009 unit-selection, class storage & thread-local scratch reuse (`d8e6902`)**:
+  - Stores `Classes::half_keys` inline as `[u8; 11]` with `u128`-packed heapsort (`nr_heapsort2_packed`) and bucketed era construction.
+  - Introduces zero-allocation 2009 unit-selection spans (`select_phrase09_fast`), hoisted target-cost invariants, binary-search class lookups, and in-place beam pruning.
+  - Reuses thread-local linguistic, prosody, unit-selection, and PSOLA/wave scratch buffers (`WaveScratch`, `SelectorState`) across utterances.
+
+**Measured on Pixel 11 Pro (`arm64`, `vtpaul bench-text` on March 2009 `Julie (2009)`, `728,692` units, `1,000` texts):**
+- Synthesis time improved from `4.373s (1572.2x RT)` to **`3.988s (1724.1x RT)`**
+- Peak RSS dropped from `57.5 MB` to **`49.0 MB`**
+- Cold model load: **`0.201s`** with verified bit-identical output hashes
+
+### 3. Built on Top in `VtnsTTS` (This Repository)
+
+Everything in this repository is new Android application, JNI, and storage plumbing built over `vtpaul`:
+
+- **Android System `TextToSpeechService` (`VtnsTtsService`, `CheckVoiceData`, `GetSampleText`)**: Integrates VTNS TTS as a standard Android system voice provider for TalkBack and third-party apps, with optional passthrough of system speech rate and pitch.
+- **Rust `cdylib` (`vtns_core`) & C JNI Bridge (`vtns_jni.c`)**: Non-panicking (`catch_unwind`) C FFI wrapping `Engine` and `EngineSpa` with UTF-8 to Windows-1252 conversion, multi-line incremental streaming, `2048`-sample `16 kHz` mono PCM callback delivery, `LTO`, and `16 KB` ELF page alignment (`-Wl,-z,max-page-size=16384`).
+- **Fast Single-Pass ZIP & Folder Voice Importer (`VoiceRepository`)**: Automatically detects single or nested multi-voice installs, rejects ZIP path traversal, and extracts seekable `.zip` descriptors via `ZipFile` over `/proc/self/fd/<fd>` with `256 KB` buffers (`ZipInputStream` fallback)—importing a `590.8 MB` `julie-big.zip` archive on Pixel 11 Pro in **`5.25s`** (down from `12.04s`).
+- **TalkBack-First Material 3 UI (`MainActivity`)**: Jetpack Compose UI with dynamic colors (Android 12+), single-readout preference rows, slider `stateDescription` feedback, voice switching/deletion, and live Speak/Stop previewing.
+
 ## Features
 
 - **Android System TTS Engine**: Registers as a standard Android TTS provider (`android.intent.action.TTS_SERVICE`, `CHECK_TTS_DATA`, `GET_SAMPLE_TEXT`, `CONFIGURE_ENGINE`, and `INSTALL_TTS_DATA`), working with TalkBack and Android Text-to-Speech settings.
