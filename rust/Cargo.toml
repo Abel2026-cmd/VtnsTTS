@@ -1,0 +1,19 @@
+[package]
+name = "vtns_core"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "C/JNI core library wrapping vtpaul for VtnsTTS on Android"
+
+[lib]
+name = "vtns_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+vtpaul = { git = "https://github.com/animeshahilya/vtns-rs", branch = "android-perf-julie09" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = "symbols"
