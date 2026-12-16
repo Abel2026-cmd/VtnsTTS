@@ -12,11 +12,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android NDK and CMake
-        run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;30.0.16248370" "cmake;3.22.1"
-
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
@@ -26,7 +21,7 @@ jobs:
 
       - name: Build Rust Core Library
         env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_ROOT }}
           RUSTFLAGS: -C link-arg=-Wl,-soname,libvtns_core.so -C link-arg=-Wl,-z,max-page-size=16384
         run: |
           cd rust
