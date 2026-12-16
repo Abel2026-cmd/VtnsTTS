@@ -6,15 +6,15 @@ Android Text-to-Speech (`TextToSpeechService`) engine for **VoiceText (NeoSpeech
 
 ## Origin, Fork Changes & What VTNS TTS Adds
 
-This project builds on [`wagwan-piffting-blud/vtns-rs`](https://github.com/wagwan-piffting-blud/vtns-rs) via our fork [`animeshahilya/vtns-rs` (`android-perf-julie09`)](https://github.com/animeshahilya/vtns-rs/tree/android-perf-julie09) ([upstream PR #8](https://github.com/wagwan-piffting-blud/vtns-rs/pull/8)).
+This project builds on [`wagwan-piffting-blud/vtns-rs`](https://github.com/wagwan-piffting-blud/vtns-rs) via our fork [`animeshahilya/vtns-rs`](https://github.com/animeshahilya/vtns-rs) ([upstream PR #8](https://github.com/wagwan-piffting-blud/vtns-rs/pull/8)).
 
 ### 1. Upstream Base (`wagwan-piffting-blud/vtns-rs`)
 
 Upstream provides the core pure-Rust VoiceText/NeoSpeech synthesis engine (`vtpaul`), producing bit-identical `16 kHz` output to the original Windows DLLs alongside a desktop CLI (`vtpaul`), a Tauri desktop GUI (`gui/`), and desktop system-voice adapters (Windows SAPI 5, Linux `speech-dispatcher`, and macOS Spoken Content). Upstream does not target Android or include an Android `TextToSpeechService`, voice archive importer, or JNI layer.
 
-### 2. Changes Added in the `vtns-rs` Fork (`android-perf-julie09`, PR #8)
+### 2. Changes Added in the `vtns-rs` Fork (PR #8)
 
-Compared to `wagwan-piffting-blud/vtns-rs`, our fork adds Android runtime support, broader March 2009 voice database compatibility, and performance/memory optimizations while preserving bit-identical audio output:
+Compared to `wagwan-piffting-blud/vtns-rs`, our fork adds Android runtime support, broader March 2009 voice database compatibility, and performance/memory optimizations. Audio output was identical before and after the optimizations in 3,344 texts at three settings each for `Julie (2014)`, `Paul (2004)`, and March 2009 `Julie (2009)`; the other voices were not checked. The fork's README [summarizes the changes](https://github.com/animeshahilya/vtns-rs#changes-from-the-animeshahilya-fork):
 
 - **March 2009 (`Era::Paul09`) compatibility (`80b4ed4`)**: Allows missing `tppdict_eng` (`hash*_eng_tpp`) tables on `ver.2009` / `tree2` databases (such as March 2009 `Julie` M16 builds that ship `engttsdict_emb` and `chc_sort.txt2`), falling back to an empty `HashDict`.
 - **Android runtime & binary footprint (`d6eb67f`)**: Reads `/proc/self/status` `VmHWM` on `target_os = "android"` in `peak_rss_kb()` and enables `strip = "symbols"` in release builds.
@@ -26,8 +26,9 @@ Compared to `wagwan-piffting-blud/vtns-rs`, our fork adds Android runtime suppor
   - Stores `Classes::half_keys` inline as `[u8; 11]` with `u128`-packed heapsort (`nr_heapsort2_packed`) and bucketed era construction.
   - Introduces zero-allocation 2009 unit-selection spans (`select_phrase09_fast`), hoisted target-cost invariants, binary-search class lookups, and in-place beam pruning.
   - Reuses thread-local linguistic, prosody, unit-selection, and PSOLA/wave scratch buffers (`WaveScratch`, `SelectorState`) across utterances.
+- **Clean state for every request (`b9ea8e6`)**: Resets the reused decode window, candidate pool, and 2009 class-list buffer at the start of each request, so nothing from one utterance can reach the next.
 
-**Measured on Pixel 11 Pro (`arm64`, `vtpaul bench-text` on March 2009 `Julie (2009)`, `728,692` units, `1,000` texts):**
+**Measured on Pixel 11 Pro (`arm64`, `vtpaul bench-text` on March 2009 `Julie (2009)`, `728,692` units, `1,000` texts), before the per-request reset in `b9ea8e6`:**
 - Synthesis time improved from `4.373s (1572.2x RT)` to **`3.988s (1724.1x RT)`**
 - Peak RSS dropped from `57.5 MB` to **`49.0 MB`**
 - Cold model load: **`0.201s`** with verified bit-identical output hashes
@@ -59,7 +60,7 @@ Everything in this repository is new Android application, JNI, and storage plumb
 
 ## Supported Voices & Formats
 
-Engine support comes from [`animeshahilya/vtns-rs` (`android-perf-julie09`)](https://github.com/animeshahilya/vtns-rs/tree/android-perf-julie09):
+Engine support comes from [`animeshahilya/vtns-rs`](https://github.com/animeshahilya/vtns-rs):
 
 - **English (`en-US`)**: `Paul`, `Kate`, `Julie` (`data-juli` / `data-julie`), `James` (`data-jame`)
 - **Spanish (`es-US`)**: `Violeta` (`data-violeta`)
@@ -151,7 +152,7 @@ If `keystore.properties` is absent, `:app:assembleRelease` still succeeds and pr
 
 #### Developing Against a Local `vtns-rs` Checkout
 
-By default, `rust/Cargo.toml` tracks the GitHub repository (`android-perf-julie09` branch). To iterate against a local clone without editing `rust/Cargo.toml`, add an untracked `.cargo/config.toml` override locally:
+By default, `rust/Cargo.toml` tracks the `main` branch of the fork on GitHub, and `rust/Cargo.lock` pins the exact commit. Run `cargo update -p vtpaul` in `rust/` to move to the latest one, then rebuild the native library. To iterate against a local clone without editing `rust/Cargo.toml`, add an untracked `.cargo/config.toml` override locally:
 
 ```toml
 [patch."https://github.com/animeshahilya/vtns-rs"]
@@ -161,4 +162,4 @@ vtpaul = { path = "../../vtns-rs" }
 ## License & Credits
 
 - Licensed under the **GNU General Public License v3.0 only (`GPL-3.0-only`)** — see [LICENSE](LICENSE).
-- Powered by [`vtns-rs`](https://github.com/wagwan-piffting-blud/vtns-rs) (including Android & 2009 voice optimizations from [`animeshahilya/vtns-rs`](https://github.com/animeshahilya/vtns-rs/tree/android-perf-julie09)).
+- Powered by [`vtns-rs`](https://github.com/wagwan-piffting-blud/vtns-rs) (including Android & 2009 voice optimizations from [`animeshahilya/vtns-rs`](https://github.com/animeshahilya/vtns-rs)).

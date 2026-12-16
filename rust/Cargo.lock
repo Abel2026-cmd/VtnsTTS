@@ -12,4 +12,4 @@ dependencies = [
 [[package]]
 name = "vtpaul"
 version = "0.1.0"
-source = "git+https://github.com/animeshahilya/vtns-rs?branch=android-perf-julie09#d8e690266452c83817661c82df8dd4fb48a75c35"
+source = "git+https://github.com/animeshahilya/vtns-rs?branch=main#579c4d71e8d71ad588f548da6e9fefaff16133de"

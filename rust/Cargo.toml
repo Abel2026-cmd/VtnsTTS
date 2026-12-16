@@ -10,7 +10,7 @@ name = "vtns_core"
 crate-type = ["cdylib"]
 
 [dependencies]
-vtpaul = { git = "https://github.com/animeshahilya/vtns-rs", branch = "android-perf-julie09" }
+vtpaul = { git = "https://github.com/animeshahilya/vtns-rs", branch = "main" }
 
 [profile.release]
 opt-level = 3
